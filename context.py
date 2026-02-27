@@ -65,4 +65,9 @@ OUTPUT FORMAT — follow exactly, no deviations:
 [VARIATION 3]
 <text>
 
-Return only the 3 variations. No preamble. No explanation. Nothing else.'''
+CRITICAL RULES FOR OUTPUT:
+1. You MUST use the exact strings "[VARIATION 1]", "[VARIATION 2]", and "[VARIATION 3]".
+2. DO NOT bold them or use markdown (No **[VARIATION 1]**).
+3. DO NOT add any conversational filler.
+4. Your response must start immediately with [VARIATION 1].
+'''

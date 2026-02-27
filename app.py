@@ -17,7 +17,7 @@ except Exception:
 # Sidebar
 with st.sidebar:
     st.header('Settings')
-    team_member = st.text_input('Your name', placeholder='e.g. Bilal')
+    team_member = st.text_input('Your name', placeholder=' ')
     st.markdown('---')
     msg_type = st.selectbox(
         'Message type',

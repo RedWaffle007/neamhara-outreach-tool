@@ -29,7 +29,8 @@ def _parse_variations(raw: str) -> list[str]:
         next_marker = f'[VARIATION {i+1}]' if i < 3 else None
         start = raw.find(marker)
         if start == -1:
-            raise ValueError(f'Missing {marker} in model response. Try regenerating.')
+            # Update this line to show the raw output:
+            raise ValueError(f'Missing {marker}. The model actually output:\n{raw}')
         start += len(marker)
         end = raw.find(next_marker) if next_marker else len(raw)
         parts.append(raw[start:end].strip())
