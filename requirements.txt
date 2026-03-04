@@ -1,5 +1,5 @@
 anthropic
 streamlit
 gspread
-google-authpython-docx
+google-auth
 python-docx

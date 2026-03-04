@@ -8,16 +8,18 @@ MODEL = 'claude-sonnet-4-6'
 def generate_messages(profile: str, msg_type: str, api_key: str) -> list[str]:
     """Generate 2 outreach message variations from a LinkedIn profile."""
     client = anthropic.Anthropic(api_key=api_key)
-    user_message = (
-        f'Generate outreach messages for this LinkedIn profile:\n\n'
-        f'{profile}\n\n'
-        f'Message type: {msg_type.replace("_", " ")}'
-    )
     response = client.messages.create(
         model=MODEL,
         max_tokens=1024,
         system=build_system_prompt(msg_type),
-        messages=[{'role': 'user', 'content': user_message}]
+        messages=[{
+            'role': 'user',
+            'content': (
+                f'Generate outreach messages for this LinkedIn profile:\n\n'
+                f'{profile}\n\n'
+                f'Message type: {msg_type.replace("_", " ")}'
+            )
+        }]
     )
     return _parse_variations(response.content[0].text, count=2)
 
@@ -29,35 +31,47 @@ def generate_reply(
     api_key: str,
 ) -> list[str]:
     """
-    Generate 2 reply variations for an ongoing conversation thread.
+    Generate 2 reply variations by making two separate API calls.
 
-    thread_history: list of {'role': 'user'|'assistant', 'content': str}
-                    representing the conversation so far (excluding the new target msg).
-    target_response: the latest message from the target that we need to reply to.
-    extra_instructions: free-text guidance from the team member for this reply.
+    Why two calls instead of one with [VARIATION 1] / [VARIATION 2] format:
+    When the model is in a genuine conversational flow — reading real back-and-forth
+    and responding naturally — forcing it to also output a rigid format marker causes
+    it to drop the format and just reply naturally (which is actually the right instinct).
+    Two separate calls lets each reply be fully natural with no format overhead,
+    and we get genuinely different variations because each call is independent.
     """
     client = anthropic.Anthropic(api_key=api_key)
+    system = build_reply_system_prompt(extra_instructions)
 
-    # Build conversation history + new target message
-    messages = list(thread_history)
-    messages.append({
-        'role': 'user',
-        'content': (
-            f'The target just replied with the following message. '
-            f'Generate reply variations:\n\n"{target_response}"'
+    # Build the message list — clean dialogue, no meta-wrapping
+    if not thread_history:
+        # First ever reply in this thread
+        messages = [{
+            'role': 'user',
+            'content': target_response
+        }]
+    else:
+        # Continuing conversation — append new message to history
+        messages = list(thread_history) + [{
+            'role': 'user',
+            'content': target_response
+        }]
+
+    variations = []
+    for _ in range(2):
+        response = client.messages.create(
+            model=MODEL,
+            max_tokens=512,
+            system=system,
+            messages=messages,
         )
-    })
+        variations.append(response.content[0].text.strip())
 
-    response = client.messages.create(
-        model=MODEL,
-        max_tokens=1024,
-        system=build_reply_system_prompt(extra_instructions),
-        messages=messages,
-    )
-    return _parse_variations(response.content[0].text, count=2)
+    return variations
 
 
 def _parse_variations(raw: str, count: int = 2) -> list[str]:
+    """Parse [VARIATION N] markers — used only for outreach generation."""
     parts = []
     for i in range(1, count + 1):
         marker = f'[VARIATION {i}]'

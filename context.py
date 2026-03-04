@@ -1,174 +1,179 @@
 # context.py
 
-# ─────────────────────────────────────────────────────────────────────────────
-# REFERENCE DOCUMENTS
-# These are injected into the system prompt so the LLM has company context.
-# HOW TO ADD MORE DOCS IN THE FUTURE:
-#   1. Create a new string variable below (e.g. DOC_3 = """...""")
-#   2. Add it to the REFERENCE_DOCS list at the bottom of this section.
-#   3. That's it — it will automatically be included in every system prompt.
-# ─────────────────────────────────────────────────────────────────────────────
+# ═══════════════════════════════════════════════════════════════════════
+# DOCUMENT LOADING SYSTEM
+# All .docx files in the /docs folder are auto-loaded into every prompt.
+# To add a new doc: drop a .docx into /docs — no code changes needed.
+# To control load order, prefix filenames: 01_, 02_, 03_ etc.
+# ═══════════════════════════════════════════════════════════════════════
 
-DOC_1 = """
-[DOC: Neamhara Labs — Company Overview]
-Neamhara Labs is an early-stage UK space-tech startup building AI automation
-tools for Earth Observation (EO) data pipelines and ground segment operations.
-We reduce manual bottlenecks in satellite data ingestion, processing scheduling,
-and anomaly triage. Our founding team has backgrounds in satellite systems
-engineering and applied ML. We are pre-revenue and in active discovery mode,
-speaking directly with operators to shape our MVP.
-"""
+import streamlit as st
+from pathlib import Path
 
-DOC_2 = """
-[DOC: Neamhara Labs — Target Personas & Pain Points]
-PRIMARY PERSONAS:
-  - Ground segment engineers at UK SMEs (5–200 staff)
-  - Mission analysts at larger primes (Airbus, BAE, SSTL, Surrey Satellite)
-  - EO data pipeline engineers handling manual QA, ingestion scripts, scheduling
+_DOCS_DIR = Path(__file__).parent / 'docs'
 
-KNOWN PAIN POINTS (validated in discovery calls):
-  - Manually checking telemetry windows and rewriting downlink schedules
-  - Fragile Python/bash ingestion scripts that break on format changes
-  - No alerting on pipeline failures — engineers find out hours later
-  - Repeated copy-paste between legacy ground systems and modern cloud tools
-  - Junior engineers spending 40–60% of time on repetitive data formatting tasks
+@st.cache_data(show_spinner=False)
+def load_docs() -> str:
+    if not _DOCS_DIR.exists():
+        return ''
+    try:
+        from docx import Document as DocxDocument
+    except ImportError:
+        return '[python-docx not installed — run: pip install python-docx]'
 
-WHAT RESONATES IN OUTREACH:
-  - Referencing their specific mission or satellite programme
-  - Framing as research / discovery, NOT a sales pitch
-  - Asking about one specific manual process, not "challenges in general"
-"""
+    doc_files = sorted(_DOCS_DIR.glob('*.docx'))
+    if not doc_files:
+        return ''
 
-DOC_3 = """
-[DOC: Neamhara Labs — UK Space Comm 2025 Talking Points]
-We will be attending UK Space Comm in London. Use this as a soft CTA in
-follow-up messages to prospects who are likely to attend (check their profile
-for conference mentions or aerospace-event activity).
-Key themes at the event we can connect to:
-  - In-orbit servicing and data relay constellations
-  - AI/ML integration in ground segment automation
-  - UK Space Agency funding rounds for deep-tech SMEs
-Do NOT imply we have a booth or formal presence — we are attending as founders
-doing research and networking.
-"""
+    sections = []
+    for path in doc_files:
+        try:
+            doc = DocxDocument(str(path))
+            text = '\n'.join(p.text for p in doc.paragraphs if p.text.strip())
+            sections.append(f'[DOC: {path.stem}]\n{text}')
+        except Exception as e:
+            sections.append(f'[DOC: {path.stem} — failed to load: {e}]')
 
-# Add new DOC_N variables above and register them here:
-REFERENCE_DOCS = [DOC_1, DOC_2, DOC_3]
+    return (
+        'REFERENCE DOCUMENTS — read before writing anything:\n\n'
+        + '\n\n---\n\n'.join(sections)
+    )
 
-# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Core identity & context ──────────────────────────────────────────────────
 
 NEAMHARA_CONTEXT = """
 COMPANY: Neamhara Labs
-INDUSTRY: Space tech / Earth Observation AI
-LOCATION: UK, London area, remote-first
-STAGE: Early-stage startup
+INDUSTRY: Space tech — RF Regulatory Intelligence & Spectrum Monitoring
+LOCATION: UK, Surrey / London area, remote-first
+STAGE: Early-stage startup, pre-revenue, active discovery phase
+
 WHAT WE DO:
-We build AI automation solutions for the space sector. We focus on eliminating manual bottlenecks in Earth Observation
-data pipelines, ground segment scheduling, and data processing workflows to reduce operational risk.
+We are building an AI-powered RF regulatory intelligence and spectrum monitoring platform for
+commercial satellite ground station operators. We eliminate the manual bottleneck of tracking
+licensing requirements, ITU filings, and regulatory changes across 190+ jurisdictions — a problem
+currently handled only by expensive legal consultants or tribal knowledge within teams.
+
 WHO WE TARGET:
-Satellite engineers, mission analysts, and ground segment operators at UK space SMEs and larger aerospace companies.
-VALUE PROPOSITION:
-We are conducting structured discovery to understand where manual processes create friction in their workflows.
-We want to hear about their specific operational pain points to ensure our upcoming MVP directly solves their
-day-to-day pipeline challenges.
-TONE RULES:
-- Sound like a curious human, not a sales bot
-- Reference something specific from their profile
-- Never use: 'I hope this message finds you well'
-- Never use: Em dashes (—)
-- Connection notes: earn the connection, do not pitch
+Ground segment engineers, mission analysts, spectrum managers, and regulatory affairs leads at:
+- GSaaS operators: KSAT, Leaf Space, Goonhilly
+- Satellite builders moving into operations: EnduroSat, Open Cosmos, NanoAvionics
+- Institutional ground contractors: Serco, Telespazio
+- UK/European space SMEs with multi-jurisdiction licensing exposure
+
+WHAT WE WANT FROM THESE CONVERSATIONS:
+We are not selling anything. We are in structured discovery. We want operators to share their
+real experience of regulatory friction — what breaks, what takes too long, where the tribal
+knowledge lives, what happens when the expert leaves. Every conversation is research.
 """
 
-TEMPLATES = {
+TONE_RULES = """
+TONE RULES — always apply, no exceptions:
+- Sound like a curious, intelligent human — never a sales bot or marketing template
+- Be specific: reference their exact role, mission, company, or something from their profile
+- Be brief: say more with less
+- Never use: "I hope this message finds you well"
+- Never use em dashes (—)
+- Never pitch a product or mention features
+- Peer-to-peer only: we are operators talking to operators
+- Connection notes: earn the connect, do not pitch
+"""
+
+# ── Outreach templates (connection note + follow-up) ────────────────────────
+
+OUTREACH_TEMPLATES = {
     "connection_note": """
 TASK: Write a LinkedIn connection note.
 HARD LIMIT: Under 300 characters including spaces. Count carefully.
-GOAL: Get the person to accept — do not pitch.
-APPROACH: 1st statement - Hi [first name] then Reference one specific thing from their profile that shows you understand their work.
-2nd statement, tell them you are doing research to understand how satellite engineers handle manual data pipelines
-and workflows, and you want to hear about their experience.
-3rd statement - "Would be happy to connect!" and its variations.
-    """,
+GOAL: Get the person to accept. Do not pitch anything.
+
+STRUCTURE:
+- "Hi [first name]," + one specific thing from their profile that shows you understand their work
+- One brief, grounded statement (drawing from the reference docs) about the regulatory/spectrum
+  challenge we are researching, and that you'd value their perspective
+- "Would be happy to connect!" or a natural variation
+""",
+
     "follow_up": """
-TASK: Write a follow-up message after connecting on LinkedIn.
-LENGTH: Must not cross 80 words.
-GOAL: Start a conversation — not close a sale.
-APPROACH: 1st statement - Thank them for connecting
-2nd statement - Without repeating the connection note, build up on the referred thing from their profile and tell them
-it is exactly what we are trying to understand at Neamhara Labs.
-3rd statement - Ask them if they would be open to a quick 10 minute call as per their convenience to share their
-experience and insights on the topic.
-4th statement - Also ask them if they will be attending the UK Space Comm in London, and tell them we will be there too
-    """,
-    "thread_reply": """
-TASK: Write a reply to a message the target has sent in an ongoing LinkedIn conversation.
-LENGTH: 60–120 words.
-GOAL: Keep the conversation warm, deepen rapport, and move toward booking a 10-minute call.
-APPROACH:
-1st statement - Acknowledge what they said specifically — show you read it carefully.
-2nd statement - Connect their point to what Neamhara Labs is trying to understand (without pitching).
-3rd statement - Ask one focused follow-up question OR gently suggest a 10-minute call if the conversation is warm enough.
-TONE: Curious, human, peer-to-peer. Not salesy. Not overly formal.
-    """,
+TASK: Write a follow-up LinkedIn message after connecting.
+HARD LIMIT: 80 words maximum.
+GOAL: Start a real conversation. Do not close a sale.
+
+STRUCTURE:
+- Thank them briefly for connecting
+- Deepen the reference to their profile — connect their specific experience to what we are
+  trying to understand at Neamhara Labs (draw from reference docs for substance)
+- Ask if they would be open to a 10-minute call at their convenience
+- Ask if they will be at UK Space Comm in London — mention we will be there too
+""",
 }
 
+# ── Reply prompt — intentionally lean ───────────────────────────────────────
 
-def _docs_block() -> str:
-    """Concatenate all reference docs into a single context block."""
-    joined = "\n\n".join(REFERENCE_DOCS)
-    return f"REFERENCE DOCUMENTS (read before writing):\n{joined}"
+REPLY_SYSTEM = """
+You are writing a single LinkedIn reply on behalf of a founder at Neamhara Labs.
 
+{docs}
+
+{context}
+
+{tone}
+
+YOUR JOB:
+Read the full conversation history carefully. Understand exactly what the other person said —
+their tone, what they revealed, what they are open or closed to, what they pushed back on.
+Write ONE reply that responds directly and naturally to what they actually said.
+
+DEFAULTS (override with user instructions if provided):
+- Length: match the energy of their message. Short reply = short response. Long thoughtful
+  reply = slightly longer response. Never pad. Never repeat what was already said.
+- If they said yes to something: move it forward naturally, do not oversell it
+- If they said no or not now: acknowledge it gracefully, leave the door open, do not push
+- If they asked a question: answer it directly first, then continue
+- If they are warm: suggest a call
+- If they are neutral: ask one good question to deepen the conversation
+- Always sound like a human who read their message, not a template that fired
+
+USER INSTRUCTIONS (if provided, these override defaults — apply every point):
+{instructions}
+
+Output only the reply text. No preamble, no labels, no explanation. Just the message.
+"""
+
+# ── Outreach prompt builder ──────────────────────────────────────────────────
 
 def build_system_prompt(msg_type: str) -> str:
-    template = TEMPLATES.get(msg_type, '')
-    docs = _docs_block()
-    return f'''You are an outreach specialist for Neamhara Labs.
+    template = OUTREACH_TEMPLATES.get(msg_type, '')
+    docs = load_docs()
+    docs_block = f'{docs}\n' if docs else ''
 
-{docs}
+    return f"""You are an outreach specialist for Neamhara Labs.
 
+{docs_block}
 {NEAMHARA_CONTEXT}
-
+{TONE_RULES}
 {template}
 
-OUTPUT FORMAT — follow exactly, no deviations:
+OUTPUT FORMAT — follow exactly:
 [VARIATION 1]
 <text>
 [VARIATION 2]
 <text>
 
-CRITICAL RULES FOR OUTPUT:
-1. You MUST use the exact strings "[VARIATION 1]" and "[VARIATION 2]".
-2. DO NOT bold them or use markdown (No **[VARIATION 1]**).
-3. DO NOT add any conversational filler.
-4. Your response must start immediately with [VARIATION 1].
-5. Output EXACTLY 2 variations — no more, no less.
-'''
+RULES:
+1. Exact strings "[VARIATION 1]" and "[VARIATION 2]" — no markdown, no bold
+2. Start immediately with [VARIATION 1] — no preamble
+3. Exactly 2 variations — no more, no less
+"""
 
 
-def build_reply_system_prompt(extra_instructions: str = "") -> str:
-    """System prompt for replying to a target's message in an ongoing thread."""
-    template = TEMPLATES["thread_reply"]
-    docs = _docs_block()
-    extra = f"\nADDITIONAL INSTRUCTIONS FROM USER:\n{extra_instructions.strip()}" if extra_instructions.strip() else ""
-    return f'''You are an outreach specialist for Neamhara Labs.
+def build_reply_system_prompt(extra_instructions: str = '') -> str:
+    docs = load_docs()
+    instructions = extra_instructions.strip() if extra_instructions.strip() else 'None — use your judgment.'
 
-{docs}
-
-{NEAMHARA_CONTEXT}
-
-{template}
-{extra}
-
-OUTPUT FORMAT — follow exactly, no deviations:
-[VARIATION 1]
-<text>
-[VARIATION 2]
-<text>
-
-CRITICAL RULES FOR OUTPUT:
-1. You MUST use the exact strings "[VARIATION 1]" and "[VARIATION 2]".
-2. DO NOT bold them or use markdown.
-3. DO NOT add any conversational filler.
-4. Your response must start immediately with [VARIATION 1].
-5. Output EXACTLY 2 variations — no more, no less.
-'''
+    return REPLY_SYSTEM.format(
+        docs=docs,
+        context=NEAMHARA_CONTEXT,
+        tone=TONE_RULES,
+        instructions=instructions,
+    )
